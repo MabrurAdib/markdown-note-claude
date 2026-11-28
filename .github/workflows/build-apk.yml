@@ -1,1 +1,76 @@
+name: Build Claude Note Android APK
 
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare web assets (100% offline-ready)
+        run: |
+          mkdir -p www/vendor
+          cp index.html manifest.json sw.js icon-192.png icon-512.png www/
+          curl -fsSL https://cdn.jsdelivr.net/npm/marked/marked.min.js -o www/vendor/marked.min.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js -o www/vendor/html2pdf.bundle.min.js
+          sed -i 's|https://cdn.jsdelivr.net/npm/marked/marked.min.js|vendor/marked.min.js|g' www/index.html
+          sed -i 's|https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js|vendor/html2pdf.bundle.min.js|g' www/index.html
+
+      - name: Initialize Capacitor Android project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
+          npx cap init "Claude Note" "com.mrweird.claudenote" --web-dir=www
+          npx cap add android
+
+      - name: Configure Android FileProvider & Icon
+        run: |
+          # Ensure res/xml/file_paths.xml allows sharing cached PDFs and JSON backups
+          mkdir -p android/app/src/main/res/xml
+          cat << 'EOF' > android/app/src/main/res/xml/file_paths.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+              <cache-path name="my_cache_files" path="." />
+              <files-path name="my_files" path="." />
+          </paths>
+          EOF
+          # Copy app icon to mipmap resources
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p android/app/src/main/res/$dir
+            cp icon-512.png android/app/src/main/res/$dir/ic_launcher.png
+            cp icon-512.png android/app/src/main/res/$dir/ic_launcher_round.png
+          done
+          npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Claude-Note-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
