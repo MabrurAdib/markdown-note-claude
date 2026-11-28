@@ -13,6 +13,7 @@
 
 <!-- Markdown Parser (same engine as the old tool) -->
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
 <style>
 :root{--bg:#0a0a0a;--card:#111;--card2:#171717;--line:#242424;--text:#fff;--muted:#8e8e8e;--accent:#00c896;--danger:#ff6b6b}
@@ -699,10 +700,86 @@ function buildPrint(raw){
   });
   return out;
 }
-function exportPDF(note){
+async function saveNativeOrDownload(filename, base64Data, mimeType){
+  const Cap = window.Capacitor;
+  if(Cap && Cap.isNativePlatform && Cap.isNativePlatform() && Cap.Plugins && Cap.Plugins.Filesystem){
+    try {
+      const { Filesystem, Share } = Cap.Plugins;
+      const saved = await Filesystem.writeFile({
+        path: filename,
+        data: base64Data,
+        directory: "CACHE"
+      });
+      if(Share){
+        await Share.share({
+          title: filename,
+          url: saved.uri,
+          dialogTitle: "Save or Share " + filename
+        });
+      } else {
+        alert("Saved to app cache: " + filename);
+      }
+      return true;
+    } catch(err){
+      alert("Could not export file: " + (err && err.message ? err.message : err));
+      return true;
+    }
+  }
+  return false;
+}
+
+async function exportPDF(note){
   const raw = (note.text || "").trim();
   if(!raw){ alert("This note is empty."); return; }
-  document.title = titleOf(note).replace(/[^a-z0-9]/gi,"_").replace(/_+/g,"_") || "My_Note";
+  const safeName = (titleOf(note).replace(/[^a-z0-9]/gi,"_").replace(/_+/g,"_") || "My_Note") + ".pdf";
+  const Cap = window.Capacitor;
+  const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+
+  if(isNative && window.html2pdf){
+    const box = document.createElement("div");
+    box.style.cssText = "background:#fff;color:#000;font-family:'Times New Roman',serif;padding:0;width:180mm;";
+    const st = document.createElement("style");
+    st.textContent = `
+      .pdf-doc h1{font-size:24pt;margin:0 0 12pt;color:#000}
+      .pdf-doc h2{font-size:18pt;margin:16pt 0 8pt;color:#000}
+      .pdf-doc h3{font-size:14pt;margin:14pt 0 6pt;color:#000}
+      .pdf-doc p{font-size:12pt;line-height:1.65;margin-bottom:10pt;text-align:justify;color:#000}
+      .pdf-doc ul,.pdf-doc ol{margin-left:20pt;margin-bottom:10pt;color:#000}
+      .pdf-doc li{margin-bottom:5pt}
+      .pdf-doc blockquote{border-left:3pt solid #777;padding-left:10pt;color:#333;margin-bottom:10pt}
+      .pdf-doc code{background:#eee;padding:1pt 4pt;font-family:monospace;color:#000}
+      .pdf-doc pre{background:#f2f2f2;padding:8pt;margin-bottom:10pt;white-space:pre-wrap;color:#000}
+      .pdf-doc table{border-collapse:collapse;margin-bottom:10pt;width:100%}
+      .pdf-doc td,.pdf-doc th{border:1pt solid #888;padding:4pt 7pt;color:#000}
+      .pdf-doc .pb{page-break-after:always;height:0}
+      .pdf-doc .np{page-break-before:always}
+      .pdf-doc .np:first-child{page-break-before:auto}
+      .pdf-doc .qa,.pdf-doc li,.pdf-doc blockquote,.pdf-doc pre{page-break-inside:avoid}
+    `;
+    const content = buildPrint(raw);
+    content.className = "pdf-doc";
+    box.append(st, content);
+    document.body.append(box);
+    try {
+      const dataUri = await html2pdf().set({
+        margin: [15, 15, 15, 15],
+        filename: safeName,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        pagebreak: { mode: ["css", "legacy"] }
+      }).from(box).outputPdf("datauristring");
+      const b64 = dataUri.split(",")[1];
+      await saveNativeOrDownload(safeName, b64, "application/pdf");
+    } catch(e){
+      alert("PDF generation failed: " + (e && e.message ? e.message : e));
+    } finally {
+      box.remove();
+    }
+    return;
+  }
+
+  document.title = safeName.replace(/\.pdf$/i, "");
   const pa = $("print-area"); pa.innerHTML = ""; pa.append(buildPrint(raw));
   setTimeout(() => {
     window.print();
@@ -767,11 +844,15 @@ $("cadd").onclick = addItem;
 $("ctitle").addEventListener("input", () => { cur.title = $("ctitle").value; $("etitle").textContent = titleOf(cur); saveCheck(true); });
 
 /* ---------- import / export ---------- */
-$("exp").onclick = () => {
+$("exp").onclick = async () => {
   if(!notes.length && !folders.length){ alert("No notes to export yet."); return; }
-  const blob = new Blob([JSON.stringify({ app: "markdown-notes", version: 2, exported: new Date().toISOString(), notes, folders }, null, 1)], { type: "application/json" });
+  const jsonStr = JSON.stringify({ app: "markdown-notes", version: 2, exported: new Date().toISOString(), notes, folders }, null, 1);
+  const fname = "notes-backup-" + new Date().toISOString().slice(0,10) + ".json";
+  const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+  if(await saveNativeOrDownload(fname, b64, "application/json")) return;
+  const blob = new Blob([jsonStr], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = "notes-backup-" + new Date().toISOString().slice(0,10) + ".json";
+  a.download = fname;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
