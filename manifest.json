@@ -1,12 +1,12 @@
 {
-  "name": "Claude Note",
-  "short_name": "Claude Note",
-  "description": "Offline-first Markdown notes, checklists, folders, and PDF exporter.",
+  "name": "Markdown Notes",
+  "short_name": "MD Notes",
+  "description": "Offline-first Markdown notes and checklists with folders, drag-and-drop, QR sharing, and PDF export.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
-  "orientation": "any",
   "icons": [
     {
       "src": "icon-192.png",
