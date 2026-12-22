@@ -143,7 +143,8 @@ Tap **Export PDF**, then choose **Save as PDF** in the print screen.
 - If scanning fails, slow down or choose **Easy** code size.
 - Hold the phones steady and avoid screen glare.
 - A missed part is picked up on the next loop.
-- For very long notes, use Export instead.
+- For very long notes, try choosing 'dense' mode to fit much texts in each Code and speed up the QR Code animation by 3x or 4x or even higher.
+- If the document is too long and has too many images, use 'PDF Export' option instead.
 
 ---
 
