@@ -11,7 +11,6 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 
-
 <!-- Markdown Parser (same engine as the old tool) -->
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
@@ -135,6 +134,31 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
 .panes{display:grid;grid-template-columns:1fr;gap:0}
 #ta{width:100%;height:42vh;resize:vertical;background:#0d0d0d;color:var(--text);border:0;border-bottom:1px solid var(--line);padding:16px;font:16px/1.6 ui-monospace,Menlo,Consolas,monospace}
 .read #ta{display:none}
+#editor:not(.read):not(.check) #ta{padding-bottom:84px}
+.fmtwrap{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:34;background:var(--card2);border-top:1px solid var(--line)}
+.read .fmtwrap,.check .fmtwrap{display:none}
+.fmt,.fmth{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;scrollbar-width:none}
+.fmt::-webkit-scrollbar,.fmth::-webkit-scrollbar{display:none}
+.fmth{padding-bottom:0}
+.fb{flex:none;min-width:42px;height:42px;border-radius:12px;background:#222;font-size:17px;display:grid;place-items:center;padding:0 10px;color:var(--text)}
+.fb:active{background:#333}
+.fb .ico{width:20px;height:20px}
+.fb.cfg{position:sticky;right:0;background:#2b2b2b;box-shadow:-10px 0 10px var(--card2)}
+.fb.hn{min-width:46px;background:#1d2b27;color:var(--accent);font-weight:700}
+.hlm{background:#ffe066;color:#111;padding:1px 7px;border-radius:5px;font-weight:700}
+.thint{color:var(--muted);font-size:13px;margin:0 8px 8px}
+.tsec{display:flex;flex-wrap:wrap;gap:8px;padding:8px;min-height:56px;border:1px dashed var(--line);border-radius:14px;margin-bottom:10px}
+.tchip{position:relative;display:flex;align-items:center;gap:8px;background:#222;border-radius:12px;padding:8px 10px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.tchip .tg{min-width:22px;text-align:center;font-weight:700}
+.tchip .tg .ico{width:18px;height:18px}
+.tchip .tn{font-size:13px;color:var(--muted)}
+.tchip .tx{background:transparent;padding:2px;display:grid;place-items:center;color:var(--muted)}
+.tchip .tx .ico{width:16px;height:16px}
+.tchip.tdrag{z-index:60;pointer-events:none;outline:2px solid var(--accent);opacity:.95}
+.tlab{display:block;color:var(--muted);font-size:14px;margin:4px 8px 6px}
+.tlab .nameinp{margin-top:6px}
+.tchip.tbefore{box-shadow:inset 3px 0 0 var(--accent)}
+.tchip.tafter{box-shadow:inset -3px 0 0 var(--accent)}
 .paper{background:#fff;color:#000;font-family:"Times New Roman",serif;padding:22px;font-size:17px;line-height:1.7;overflow:auto;word-wrap:break-word}
 .paper h1{font-size:28px;margin:0 0 12px}.paper h2{font-size:23px;margin:18px 0 10px}.paper h3{font-size:20px;margin:16px 0 8px}
 .paper p{margin-bottom:12px}.paper ul,.paper ol{margin:0 0 12px 24px}.paper li{margin-bottom:5px}
@@ -205,6 +229,8 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
 .chip.on{background:var(--accent);color:#00251c;font-weight:700}
 .chip:active{background:#333}
 .chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip:disabled{opacity:.4}
+.qrspeed{min-width:84px;text-align:center;font-weight:700;font-size:17px;color:var(--accent);align-self:center}
 .qrhint{color:var(--muted);font-size:13px;text-align:center;max-width:460px;line-height:1.5}
 .qrvid{width:100%;max-width:520px;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:16px;border:2px solid var(--line)}
 .prog{width:100%;max-width:520px;height:10px;background:#222;border-radius:99px;overflow:hidden}
@@ -271,6 +297,7 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
       <textarea id="ta" placeholder="Write or paste markdown here...&#10;&#10;Tip: put <!-- pagebreak --> on its own line to force a new page in the PDF." spellcheck="false"></textarea>
       <article class="paper" id="pv"></article>
     </div>
+    <div class="fmtwrap" id="fmtwrap"><div class="fmth" id="fmth" hidden></div><div class="fmt" id="fmt" role="toolbar" aria-label="Formatting"></div></div>
   </section>
 
 </div>
@@ -311,25 +338,8 @@ function load(){
     const parsedN = JSON.parse(localStorage.getItem(K));
     notes = Array.isArray(parsedN) ? parsedN.filter(n => n && typeof n === "object" && n.id) : [];
   }catch(e){ notes = []; }
-  try{
-    const parsedF = JSON.parse(localStorage.getItem(KF));
-    folders = Array.isArray(parsedF) ? parsedF.filter(x => x && x.id && x.name) : [];
-  }catch(e){ folders = []; }
-  try{
-    const parsedS = JSON.parse(localStorage.getItem(KS));
-    if(parsedS && typeof parsedS === "object") Object.assign(set, parsedS);
-  }catch(e){}
-  // Safe repair: ensure every note/folder has valid folder/parent references without losing data
-  const folderIds = new Set(folders.map(f => String(f.id)));
-  notes.forEach(n => {
-    if(n.folder && !folderIds.has(String(n.folder))) n.folder = null;
-    if(n.type === "check" && !Array.isArray(n.items)) n.items = [];
-    if(n.type !== "check" && typeof n.text !== "string") n.text = "";
-    if(!n.updated) n.updated = n.created || Date.now();
-  });
-  folders.forEach(f => {
-    if(f.parent && (!folderIds.has(String(f.parent)) || String(f.parent) === String(f.id))) f.parent = null;
-  });
+  try{ const f = JSON.parse(localStorage.getItem(KF)); folders = Array.isArray(f) ? f.filter(x => x && x.id && x.name) : []; }catch(e){ folders = []; }
+  try{ Object.assign(set, JSON.parse(localStorage.getItem(KS)) || {}); }catch(e){}
   if(!set.mixedOrder){ migrateOrder(); set.mixedOrder = true; saveSet(); }
 }
 function save(){
@@ -341,6 +351,13 @@ function flush(){ clearTimeout(timer); if(cur){ if(cur.type !== "check") cur.tex
 
 /* ---------- markdown ---------- */
 if(window.marked) marked.setOptions({ breaks:true, gfm:true });
+/* show text-swallowing tags (script, style...) as plain text instead of running them as HTML */
+const SWALLOW = /<(?=\/?(?:script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext|template|select)\b)/gi;
+if(window.marked) marked.use({ renderer:{ html(x){
+  let h = (typeof x === "string" ? x : x.text).replace(SWALLOW, "&lt;");
+  if(h.lastIndexOf("<!--") > h.lastIndexOf("-->")) h = h.replace(/<!--/g, "&lt;!--");
+  return h;
+} } });
 function md(t){
   return window.marked ? clean(marked.parse(t))
     : "<p>Markdown engine not loaded yet. Connect to the internet once, then reload.</p>";
@@ -376,6 +393,13 @@ const P = {
   home:  '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   grid:  '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   rows:  '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  undo:  '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
+  redo:  '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+  ulist: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  task:  '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  link:  '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+  sliders:'<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
   pin:   '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
   rotate:'<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 3v6h-6"/>',
   portrait:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
@@ -1628,6 +1652,10 @@ function clean(html){
   doc.body.querySelectorAll("*").forEach(el => {
     for(const a of Array.from(el.attributes)){
       const name = a.name.toLowerCase(), val = a.value;
+      /* a note must not borrow the app's own styles or ids (e.g. a pasted class="fmtwrap" covered the editor) */
+      if(name === "class"){ const keep = val.split(/\s+/).filter(c => c === "pb" || c.startsWith("language-")); if(keep.length) el.setAttribute("class", keep.join(" ")); else el.removeAttribute(a.name); continue; }
+      if(name === "id"){ el.setAttribute("id", "n-" + val); continue; }
+      if(name === "href" && val.startsWith("#") && val.length > 1) el.setAttribute("href", "#n-" + val.slice(1));
       if(name.startsWith("on") || name === "srcdoc" || name === "formaction"){ el.removeAttribute(a.name); continue; }
       if(URL_ATTRS.includes(name)){
         const v = val.replace(/[\u0000-\u0020\u00a0\u1680\u180e\u2000-\u2029\u205f\u3000]/g, "").toLowerCase();
@@ -1680,7 +1708,9 @@ async function buildStream(n){
   return out;
 }
 const LEVELS = [{ name: "Easy", v: 7 }, { name: "Normal", v: 10 }, { name: "Dense", v: 14 }];
-const SPEEDS = [1800, 1200, 800, 500];
+const SPEEDS = [1800, 1200, 600, 400, 300, 240, 200, 150];      /* milliseconds each code stays on screen: 0.7x, 1x (normal), 2x, 3x, 4x, 5x, 6x, 8x */
+const DEFAULT_SPEED = 1, TURBO = [3, 4];                       /* one-tap presets: SPEEDS index 3 = 3x, index 4 = 4x */
+const speedText = i => (Math.round(1200 / SPEEDS[i] * 10) / 10) + "x";
 const pad3 = n => String(n).padStart(3, "0");
 function makeFrames(stream, level){
   const s = b45enc(stream), per = QRE.alnumCapacity(LEVELS[level].v, "M") - 12;
@@ -1730,14 +1760,14 @@ async function openSend(n){
   if(qr) return;
   if(isEmptyNote(n)){ oToast("This note is empty, nothing to share."); return; }
   const ov = qrShell("Share by QR code");
-  qr = { mode: "send", bytes: null, level: 1, speed: 1, idx: 0, paused: false, frames: [], timer: null };
+  qr = { mode: "send", bytes: null, level: 1, speed: DEFAULT_SPEED, preset: null, prevSpeed: DEFAULT_SPEED, idx: 0, paused: false, frames: [], timer: null };
   const mine = qr, stream = await buildStream(n);
   if(qr !== mine) return;                                  /* closed while we were preparing */
   qr.bytes = stream;
   const box = mk("div", "qrbox"), cv = document.createElement("canvas"); box.append(cv);
   const meta = mk("div", "qrmeta"), sub = mk("div", "qrsub");
-  const ctl = mk("div", "qrctl"), ctl2 = mk("div", "qrctl");
-  ov.append(box, meta, sub, ctl, ctl2, mk("div", "qrhint", "On the other phone: Markdown Notes, Home, Scan. Turn this screen's brightness up and hold both phones steady. The codes loop, so the other phone can start at any part."));
+  const ctl = mk("div", "qrctl"), ctl2 = mk("div", "qrctl"), ctl3 = mk("div", "qrctl"), ctl4 = mk("div", "qrctl");
+  ov.append(box, meta, sub, ctl, ctl2, ctl3, ctl4, mk("div", "qrhint", "On the other phone: Markdown Notes, Home, Scan. Turn this screen's brightness up and hold both phones steady. The codes loop, so the other phone can start at any part."));
   keepAwake(true);
   const paint = () => {
     const f = qr.frames[qr.idx]; drawQR(cv, f);
@@ -1745,23 +1775,38 @@ async function openSend(n){
     meta.textContent = t === 1 ? "Scan this code" : "Part " + (qr.idx + 1) + " of " + t;
     sub.textContent = t === 1 ? "The whole note fits in one code." : "About " + Math.ceil(t * SPEEDS[qr.speed] / 1000) + " seconds per round, looping";
   };
-  const restart = () => {
+  const tick = () => { if(!qr.paused){ qr.idx = (qr.idx + 1) % qr.frames.length; paint(); } };
+  const retime = () => {                                   /* speed changed: same codes, same position, new pace */
+    clearInterval(qr.timer); paint();
+    if(qr.frames.length > 1) qr.timer = setInterval(tick, SPEEDS[qr.speed]);
+  };
+  const restart = () => {                                  /* code size changed: build new codes */
     clearInterval(qr.timer);
     const fr = makeFrames(qr.bytes, qr.level);
-    if(!fr){ meta.textContent = "Too long for QR codes"; sub.textContent = "Use Export and send the file instead."; ctl.innerHTML = ""; return; }
-    qr.frames = fr; qr.idx = 0; paint();
-    if(fr.length > 1) qr.timer = setInterval(() => { if(!qr.paused){ qr.idx = (qr.idx + 1) % qr.frames.length; paint(); } }, SPEEDS[qr.speed]);
+    if(!fr){ meta.textContent = "Too long for QR codes"; sub.textContent = "Use Export and send the file instead."; ctl.innerHTML = ""; ctl2.innerHTML = ""; ctl3.innerHTML = ""; ctl4.innerHTML = ""; return; }
+    qr.frames = fr; qr.idx = 0; retime();
   };
+  const setSpeed = i => { qr.speed = Math.max(0, Math.min(SPEEDS.length - 1, i)); retime(); buildCtl(); };
   const buildCtl = () => {
-    ctl.innerHTML = ""; ctl2.innerHTML = "";
+    ctl.innerHTML = ""; ctl2.innerHTML = ""; ctl3.innerHTML = ""; ctl4.innerHTML = "";
     LEVELS.forEach((L, i) => ctl.append(chip(L.name, qr.level === i, () => { qr.level = i; buildCtl(); restart(); })));
     if(qr.frames.length > 1){
       const pb = chip(qr.paused ? "Resume" : "Pause", false, () => { qr.paused = !qr.paused; buildCtl(); });
       const prev = chip("Back", false, () => { qr.paused = true; qr.idx = (qr.idx + qr.frames.length - 1) % qr.frames.length; paint(); buildCtl(); });
       const next = chip("Next", false, () => { qr.paused = true; qr.idx = (qr.idx + 1) % qr.frames.length; paint(); buildCtl(); });
-      const slow = chip("Slower", false, () => { qr.speed = Math.max(0, qr.speed - 1); buildCtl(); restart(); });
-      const fast = chip("Faster", false, () => { qr.speed = Math.min(SPEEDS.length - 1, qr.speed + 1); buildCtl(); restart(); });
-      ctl2.append(prev, pb, next, slow, fast);
+      ctl2.append(prev, pb, next);
+      const slow = chip("Slower", false, () => { qr.preset = null; setSpeed(qr.speed - 1); });
+      const fast = chip("Faster", false, () => { qr.preset = null; setSpeed(qr.speed + 1); });
+      slow.disabled = qr.speed === 0; fast.disabled = qr.speed === SPEEDS.length - 1;
+      const pill = mk("span", "qrspeed", "Speed " + speedText(qr.speed)); pill.setAttribute("aria-live", "polite");
+      ctl3.append(slow, pill, fast);
+      TURBO.forEach(i => {                                     /* one tap = jump to that speed, tap again = back to your manual speed */
+        const on = qr.preset === i;
+        ctl4.append(chip(on ? "Turbo " + speedText(i) + " on" : "Turbo " + speedText(i), on, () => {
+          if(on){ qr.preset = null; setSpeed(qr.prevSpeed); }
+          else { if(qr.preset === null) qr.prevSpeed = qr.speed; qr.preset = i; setSpeed(i); }
+        }));
+      });
     }
   };
   restart(); buildCtl();
@@ -1885,8 +1930,185 @@ $("qrs").onclick = () => { if(cur){ flush(); openSend(cur); } };
 $("scan").onclick = openScan;
 
 try{ history.replaceState({ view: "home" }, ""); }catch(e){}
+/* ---------- formatting toolbar (bottom of the editor) ---------- */
+const TA = () => $("ta");
+/* change the text through the browser's own editing command, so Undo/Redo still work; then set the selection */
+function taEdit(start, end, text, s1, s2){
+  const ta = TA(); ta.focus(); ta.setSelectionRange(start, end);
+  let done = false; try{ done = document.execCommand("insertText", false, text); }catch(e){}
+  if(!done || ta.value.slice(start, start + text.length) !== text){ ta.setRangeText(text, start, end, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); }
+  ta.setSelectionRange(s1, s2 == null ? s1 : s2);
+}
+function wrapSel(o, c){                                       /* B, i, U, S, M, code...: wrap the selection, or drop the pair and put the cursor between */
+  const ta = TA(), v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, sel = v.slice(a, b), m = o.length;
+  if(/^\*+$/.test(o)){                                        /* ** and * share the same character, count the stars around the selection */
+    let nb = 0, na = 0; while(nb < 3 && v[a - 1 - nb] === "*") nb++; while(na < 3 && v[b + na] === "*") na++;
+    const run = Math.min(nb, na);
+    if(run >= m && (m === 2 || run % 2 === 1)){ taEdit(a - m, b + m, sel, a - m, a - m + sel.length); return; }
+    const on = m === 1 ? /^(\*|\*\*\*)[^*]/.test(sel) && /[^*](\*|\*\*\*)$/.test(sel) : sel.length > 4 && sel.startsWith(o) && sel.endsWith(c);
+    if(on){ const inner = sel.slice(m, sel.length - m); taEdit(a, b, inner, a, a + inner.length); return; }
+  } else {
+    if(a - m >= 0 && v.slice(a - m, a) === o && v.slice(b, b + c.length) === c){ taEdit(a - m, b + c.length, sel, a - m, a - m + sel.length); return; }
+    if(sel.length >= m + c.length && sel.startsWith(o) && sel.endsWith(c)){ const inner = sel.slice(m, sel.length - c.length); taEdit(a, b, inner, a, a + inner.length); return; }
+  }
+  taEdit(a, b, o + sel + c, a + m, a + m + sel.length);
+}
+function lineRange(){                                         /* the whole lines touched by the selection */
+  const ta = TA(), v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+  const ls = v.lastIndexOf("\n", a - 1) + 1; let le = v.indexOf("\n", b > a && v[b - 1] === "\n" ? b - 1 : b); if(le < 0) le = v.length;
+  return { ls, le, a, b, lines: v.slice(ls, le).split("\n") };
+}
+function putLines(r, out){
+  const text = out.join("\n");
+  if(r.a === r.b) taEdit(r.ls, r.le, text, r.ls + text.length); else taEdit(r.ls, r.le, text, r.ls, r.ls + text.length);
+}
+const LISTRE = /^(\s*)(>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+\.\s+)/;
+const LINE_TOOLS = {
+  quote: { re: /^>\s?/, add: () => "> ", keep: true },
+  ul:    { re: /^[-*+]\s+(?!\[[ xX]\])/, add: () => "- " },
+  ol:    { re: /^\d+\.\s+/, add: i => (i + 1) + ". " },
+  task:  { re: /^[-*+]\s+\[[ xX]\]\s+/, add: () => "- [ ] " }
+};
+function lineEdit(kind){                                      /* quote / lists: add the sign to every line, or take it away if all lines have it */
+  const r = lineRange(), T = LINE_TOOLS[kind], filled = r.lines.filter(l => l.trim());
+  const all = filled.length > 0 && filled.every(l => T.re.test(l));
+  let n = 0;
+  const out = r.lines.map(l => {
+    if(all) return l.replace(T.re, "");
+    if(!l.trim() && r.lines.length > 1) return l;
+    const base = T.keep ? l : l.replace(LISTRE, "$1");
+    return T.add(n++) + base;
+  });
+  putLines(r, out);
+}
+function setHeading(level){                                   /* level 0 = back to normal text */
+  const r = lineRange(), cur = l => { const m = /^(#{1,6})\s+/.exec(l); return m ? m[1].length : 0; };
+  const same = level > 0 && r.lines.filter(l => l.trim()).every(l => cur(l) === level) && r.lines.some(l => l.trim());
+  const out = r.lines.map(l => { const t = l.replace(/^#{1,6}\s+/, ""); if(!l.trim()) return level > 0 && r.lines.length === 1 ? "#".repeat(level) + " " : l; return level === 0 || same ? t : "#".repeat(level) + " " + t; });
+  putLines(r, out);
+}
+function insertBlock(txt, s1, s2){                            /* a block on its own lines (table, line, page break) */
+  const ta = TA(), v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, before = v.slice(0, a), after = v.slice(b);
+  const pre = a === 0 || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+  const full = pre + txt + (after.startsWith("\n") ? "\n" : "\n\n"), o = a + pre.length;
+  taEdit(a, b, full, o + s1, o + (s2 == null ? s1 : s2));
+}
+function linkTool(){
+  const ta = TA(), v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, sel = v.slice(a, b);
+  if(sel){ taEdit(a, b, "[" + sel + "](url)", a + sel.length + 3, a + sel.length + 6); }
+  else taEdit(a, b, "[text](url)", a + 1, a + 5);
+}
+function tableMd(R, C){
+  const row = cells => "| " + cells.join(" | ") + " |", lines = [row(Array.from({ length: C }, (_, i) => "Column " + (i + 1))), row(Array(C).fill("---"))];
+  for(let r = 1; r < R; r++) lines.push(row(Array(C).fill(" ")));
+  return lines.join("\n");
+}
+function tableTool(){
+  const ta = TA(), sa = ta.selectionStart, sb = ta.selectionEnd;
+  const d = document.createElement("div"); d.append(mk("h3", null, "Insert table"));
+  const mkNum = (label, val, max) => { const w = mk("label", "tlab", label), i = document.createElement("input"); i.type = "number"; i.inputMode = "numeric"; i.min = 1; i.max = max; i.value = val; i.className = "nameinp"; w.append(i); return [w, i]; };
+  const [w1, rows] = mkNum("Rows (the heading row counts as one)", 3, 40), [w2, cols] = mkNum("Columns", 3, 12);
+  const row = mk("div", "dlgrow"), c = mk("button", "btn", "Cancel"), ok = mk("button", "btn main", "Insert");
+  c.onclick = () => ovClose(false);
+  ok.onclick = () => {
+    const R = Math.max(1, Math.min(40, parseInt(rows.value, 10) || 1)), C = Math.max(1, Math.min(12, parseInt(cols.value, 10) || 1));
+    ovClose(false); ta.focus(); ta.setSelectionRange(sa, sb); insertBlock(tableMd(R, C), 2, 10);
+  };
+  row.append(c, ok); d.append(w1, w2, row); ovOpen(d);
+}
+const TOOLS = {
+  undo:      { n: "Undo", h: ic("undo"), run: () => { TA().focus(); document.execCommand("undo"); } },
+  redo:      { n: "Redo", h: ic("redo"), run: () => { TA().focus(); document.execCommand("redo"); } },
+  bold:      { n: "Bold", h: "<b>B</b>", run: () => wrapSel("**", "**") },
+  italic:    { n: "Italic", h: '<i style="font-family:Georgia,serif">i</i>', run: () => wrapSel("*", "*") },
+  underline: { n: "Underline", h: "<u>U</u>", run: () => wrapSel("<u>", "</u>") },
+  strike:    { n: "Strikethrough", h: "<s>S</s>", run: () => wrapSel("~~", "~~") },
+  heading:   { n: "Heading", h: "H", run: () => toggleHeadBar() },
+  highlight: { n: "Highlight", h: '<span class="hlm">M</span>', run: () => wrapSel("<mark>", "</mark>") },
+  quote:     { n: "Quote", h: "&#10077;", run: () => lineEdit("quote") },
+  table:     { n: "Table", h: ic("table"), run: tableTool },
+  ul:        { n: "Bullet list", h: ic("ulist"), run: () => lineEdit("ul") },
+  ol:        { n: "Numbered list", h: "1.", run: () => lineEdit("ol") },
+  task:      { n: "Checklist", h: ic("task"), run: () => lineEdit("task") },
+  code:      { n: "Inline code", h: "&lt;/&gt;", run: () => wrapSel("`", "`") },
+  codeblock: { n: "Code block", h: "{ }", run: () => wrapSel("```\n", "\n```") },
+  link:      { n: "Link", h: ic("link"), run: linkTool },
+  hr:        { n: "Divider line", h: "&mdash;", run: () => insertBlock("---", 3) },
+  pagebreak: { n: "PDF page break", h: "&crarr;", run: () => insertBlock("<!-- pagebreak -->", 18) },
+  sub:       { n: "Subscript", h: "x<sub>2</sub>", run: () => wrapSel("<sub>", "</sub>") },
+  sup:       { n: "Superscript", h: "x<sup>2</sup>", run: () => wrapSel("<sup>", "</sup>") }
+};
+const FMT_DEFAULT = ["undo", "redo", "bold", "italic", "underline", "heading", "highlight", "quote", "table", "ul", "ol", "task", "code", "link"];
+function fmtList(){ const l = Array.isArray(set.fmt) ? set.fmt : FMT_DEFAULT; return l.filter((id, i) => TOOLS[id] && l.indexOf(id) === i); }
+function setFmt(list){ set.fmt = list; saveSet(); renderFmt(); }
+const noFocusSteal = b => { b.onmousedown = e => e.preventDefault(); return b; };     /* keep the keyboard open while tapping the bar */
+function renderFmt(){
+  const bar = $("fmt"); bar.innerHTML = "";
+  fmtList().forEach(id => { const t = TOOLS[id], b = noFocusSteal(mk("button", "fb")); b.type = "button"; b.innerHTML = t.h; b.title = t.n; b.setAttribute("aria-label", t.n); b.onclick = t.run; bar.append(b); });
+  const cfg = noFocusSteal(mk("button", "fb cfg")); cfg.type = "button"; cfg.innerHTML = ic("sliders"); cfg.title = "Customize toolbar"; cfg.setAttribute("aria-label", "Customize toolbar"); cfg.onclick = openFmtEditor; bar.append(cfg);
+}
+let headOpen = false;
+function toggleHeadBar(){ headOpen = !headOpen; drawHead(); }
+function drawHead(){
+  const h = $("fmth"); h.hidden = !headOpen; h.innerHTML = ""; if(!headOpen) return;
+  [1, 2, 3, 4, 5].forEach(n => { const b = noFocusSteal(mk("button", "fb hn", "H" + n)); b.type = "button"; b.onclick = () => { setHeading(n); headOpen = false; drawHead(); }; h.append(b); });
+  const t = noFocusSteal(mk("button", "fb hn", "Text")); t.type = "button"; t.onclick = () => { setHeading(0); headOpen = false; drawHead(); }; h.append(t);
+}
+/* keep the bar above the phone keyboard */
+function kbOffset(){ const vv = window.visualViewport; document.documentElement.style.setProperty("--kb", (vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0) + "px"); }
+if(window.visualViewport){ window.visualViewport.addEventListener("resize", kbOffset); window.visualViewport.addEventListener("scroll", kbOffset); }
+
+/* customize: drag to reorder, tap x to remove, tap a tool in "More tools" to add it */
+let tdr = null, thl = null;
+function fmtEditorNode(){
+  const d = document.createElement("div"); d.append(mk("h3", null, "Customize toolbar"), mk("div", "thint", "Drag to reorder. Tap x to remove. Tap a tool under More tools to add it."));
+  const used = fmtList(), rest = Object.keys(TOOLS).filter(id => !used.includes(id));
+  const sec = (name, ids) => { const s = mk("div", "tsec"); s.setAttribute("data-sec", name); ids.forEach(id => s.append(tchip(id, name))); return s; };
+  d.append(mk("h3", null, "In your toolbar"), sec("bar", used), mk("h3", null, "More tools"), sec("more", rest));
+  const row = mk("div", "dlgrow"), rs = mk("button", "btn", "Reset"), ok = mk("button", "btn main", "Done");
+  rs.onclick = () => { setFmt(null); ovOpen(fmtEditorNode()); }; ok.onclick = () => ovClose(false);
+  row.append(rs, ok); d.append(row); return d;
+}
+function openFmtEditor(){ ovOpen(fmtEditorNode()); }
+function tchip(id, secName){
+  const t = TOOLS[id], c = mk("div", "tchip"), g = mk("span", "tg"); c.setAttribute("data-id", id); g.innerHTML = t.h; c.append(g, mk("span", "tn", t.n));
+  if(secName === "bar"){ const x = mk("button", "tx"); x.type = "button"; x.innerHTML = ic("x"); x.setAttribute("aria-label", "Remove " + t.n); x.onclick = e => { e.stopPropagation(); setFmt(fmtList().filter(i => i !== id)); ovOpen(fmtEditorNode()); }; c.append(x); }
+  c.addEventListener("pointerdown", e => { if(e.target.closest(".tx")) return; tdr = { chip: c, id, sec: secName, sx: e.clientX, sy: e.clientY, moved: false, to: null }; });
+  return c;
+}
+function tdTarget(x, y){
+  const el = document.elementFromPoint(x, y); if(!el) return null;
+  const tc = el.closest(".tchip"), sec = el.closest("[data-sec]"); if(!sec) return null;
+  if(tc && tc !== tdr.chip){ const r = tc.getBoundingClientRect(); return { sec: sec.getAttribute("data-sec"), before: tc.getAttribute("data-id"), after: x > r.left + r.width / 2, el: tc }; }
+  return { sec: sec.getAttribute("data-sec"), end: true, el: sec };
+}
+document.addEventListener("pointermove", e => {
+  if(!tdr) return;
+  const dx = e.clientX - tdr.sx, dy = e.clientY - tdr.sy;
+  if(!tdr.moved && Math.hypot(dx, dy) > 6){ tdr.moved = true; tdr.chip.classList.add("tdrag"); }
+  if(!tdr.moved) return;
+  tdr.chip.style.transform = "translate(" + dx + "px," + dy + "px)";
+  if(thl){ ["tbefore", "tafter"].forEach(c => thl.classList.remove(c)); thl = null; }
+  tdr.to = tdTarget(e.clientX, e.clientY);
+  if(tdr.to && tdr.to.before){ thl = tdr.to.el; thl.classList.add(tdr.to.after ? "tafter" : "tbefore"); }
+});
+document.addEventListener("pointerup", () => {
+  if(!tdr) return; const d = tdr; tdr = null;
+  if(thl){ ["tbefore", "tafter"].forEach(c => thl.classList.remove(c)); thl = null; }
+  let list = fmtList();
+  if(!d.moved){ if(d.sec !== "more") return; list = list.concat(d.id); }                        /* a tap on "More tools" adds the tool */
+  else {
+    d.chip.classList.remove("tdrag"); d.chip.style.transform = "";
+    if(!d.to) return;
+    list = list.filter(i => i !== d.id);
+    if(d.to.sec === "bar"){ let idx = d.to.end ? list.length : list.indexOf(d.to.before) + (d.to.after ? 1 : 0); if(idx < 0) idx = list.length; list.splice(idx, 0, d.id); }   /* dropped in "More tools" = removed */
+  }
+  setFmt(list); ovOpen(fmtEditorNode());
+});
+document.addEventListener("pointercancel", () => { if(tdr){ tdr.chip.classList.remove("tdrag"); tdr.chip.style.transform = ""; tdr = null; } });
+
 paintIcons();
-load(); renderList(); initOrient();
+load(); renderList(); initOrient(); renderFmt(); kbOffset();
 </script>
 <script>
 if("serviceWorker" in navigator){
