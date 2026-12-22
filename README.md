@@ -126,7 +126,6 @@ Tap **Export PDF**, then choose **Save as PDF** in the print screen.
 ---
 
 ## Share by QR code
-This app has an offline Built-in QR Code based note sharing feature which uses a series of animated QR code to send or receive individual note. It is specially helpful if you and your friends both have this app installed and but can't share the md or pdf file of the notes due to slow internet connection or no internet connection.
 
 **Sender**
 1. Open a note.
