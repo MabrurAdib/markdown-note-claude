@@ -1,21 +1,22 @@
 {
   "name": "Markdown Notes",
   "short_name": "MD Notes",
-  "description": "Offline-first Markdown notes and checklists with folders, drag-and-drop, QR sharing, and PDF export.",
+  "description": "Lightweight, offline-first Markdown Notes and Checklist PWA with QR sharing and PDF export.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
+  "orientation": "any",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

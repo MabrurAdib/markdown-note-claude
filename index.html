@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Markdown Notes</title>
 <meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="MD Notes">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
 
 <!-- Markdown Parser (same engine as the old tool) -->
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -113,8 +116,21 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
 .grid .open.fo .fi .ico{width:58px;height:58px;stroke-width:1.6}
 .grid .open.fo b,.grid .open.fo span{text-align:center}
 /* drag and drop */
-.orient{position:fixed;z-index:35;left:0;top:0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--card2);border:2px solid var(--line);color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none;opacity:.93}
-.orient.on{background:var(--accent);color:#00251c;border-color:var(--accent)}
+.orient{position:fixed;z-index:35;left:0;top:0;display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:30px;width:44px;background:var(--card2);border:1px solid var(--line);box-shadow:0 6px 18px #0008;touch-action:none;user-select:none}
+.orient[hidden],.orient .ib[hidden],#find[hidden]{display:none}
+.ib{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:none;color:inherit;display:grid;place-items:center;font-size:18px}
+.ib.on{background:var(--accent);color:#00251c}
+.orient:not(.exp):not(.one) .ib:not(#more),.orient.exp #more,.orient.one #more{display:none}
+.orient:not(.exp):not(.one)::before,.orient:not(.exp):not(.one)::after{content:"";position:absolute;inset:-1px;border-radius:30px;background:var(--card2);border:1px solid var(--line);z-index:-1;transform:translateY(5px) scale(.94)}
+.orient:not(.exp):not(.one)::after{z-index:-2;transform:translateY(10px) scale(.88)}
+.orient.exp{animation:isle .18s ease-out}
+@keyframes isle{from{clip-path:inset(0 0 70% 0 round 30px)}to{clip-path:inset(0 round 30px)}}
+@media (prefers-reduced-motion:reduce){.orient.exp{animation:none}}
+.nofmt .fmtwrap{display:none}
+.notop #editor:not(.check) .bar :is(.fsbtn,#np,#ks,#pdf){display:none}
+#find{position:fixed;z-index:36;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:30px;background:var(--card2);border:1px solid var(--line);box-shadow:0 6px 18px #0008}
+#fq{flex:1;min-width:0;background:none;border:0;color:inherit;font-size:16px;padding:8px}
+::highlight(find){background:#ffd54a;color:#000}
 .orient .ico{width:22px;height:22px}
 .orient:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .otoast{position:fixed;z-index:36;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom,0px));background:var(--text);color:#0a0a0a;padding:10px 14px;border-radius:12px;font-size:14px;max-width:86vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none}
@@ -190,7 +206,7 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
 @page{margin:15mm}
 @media print{
   body{background:#fff;padding:0}
-  .app,.orient,.otoast,.dropbar,.ov{display:none!important}
+  .app,.orient,#find,.otoast,.dropbar,.ov{display:none!important}
   #print-area{display:block;background:#fff;color:#000;font-family:"Times New Roman",serif}
   #print-area h1{font-size:26pt;margin:0 0 14pt}
   #print-area h2{font-size:20pt;margin:18pt 0 10pt}
@@ -282,7 +298,6 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
       <div class="title" id="etitle">Untitled</div>
       <button class="btn sq" id="qrs" aria-label="Share this note as a QR code"></button>
       <button class="btn sq mdonly" id="eye" aria-label="Toggle read mode"></button>
-      <button class="btn sq mdonly" id="theme" aria-label="Toggle dark preview"></button>
       <button class="btn sq fsbtn" aria-label="Enter fullscreen" hidden></button>
       <button class="btn mdonly" id="np" title="Start every question on a new page in the PDF">New page per Q: Off</button>
       <button class="btn mdonly" id="ks" title="On: each heading stays with ALL of its text on one page (can leave gaps). Off: text flows, a heading only stays with the start of its text.">Keep sections: Off</button>
@@ -302,7 +317,15 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
 
 </div>
 
-<button class="orient" id="orient" hidden aria-label="Screen orientation"></button>
+<div class="orient" id="orient" hidden>
+  <button class="ib" id="more" aria-label="Open quick tools"></button>
+  <button class="ib" id="rot"></button>
+  <button class="ib" id="hidefmt" aria-label="Show or hide the toolbar"></button>
+  <button class="ib" id="hidetop" aria-label="Show or hide the top tools"></button>
+  <button class="ib" id="findbtn" aria-label="Search in this note"></button>
+  <button class="ib" id="theme"></button>
+</div>
+<div id="find" hidden><input id="fq" placeholder="Find in note" autocomplete="off" enterkeyhint="search" aria-label="Find in note"><span id="fn"></span><button class="ib" id="fprev" aria-label="Previous match">↑</button><button class="ib" id="fnext" aria-label="Next match">↓</button><button class="ib" id="fx" aria-label="Close search">✕</button></div>
 <div class="otoast" id="otoast" hidden role="status"></div>
 <div class="dropbar" id="dropbar" hidden></div>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet"></div></div>
@@ -315,29 +338,8 @@ const K = "mdNotes.v1", KS = "mdNotes.settings.v1", KF = "mdNotes.folders.v1";
 let notes = [], cur = null, reading = false, set = { newPage: false, keepSections: false, darkPreview: false, view: "list", orient: "auto", orientPos: { fx: 1, fy: 0.6 } }, timer, searchOpen = false, query = "", folders = [], curFolder = null, ignorePop = 0;
 
 /* ---------- storage ---------- */
-function createSafetyBackup(){
-  const KB = "mdNotes.backup.preV3";
-  try{
-    if(localStorage.getItem(KB)) return;
-    const rawN = localStorage.getItem(K);
-    const rawF = localStorage.getItem(KF);
-    const rawS = localStorage.getItem(KS);
-    if(rawN || rawF || rawS){
-      localStorage.setItem(KB, JSON.stringify({
-        savedAt: new Date().toISOString(),
-        notes: rawN ? JSON.parse(rawN) : [],
-        folders: rawF ? JSON.parse(rawF) : [],
-        settings: rawS ? JSON.parse(rawS) : {}
-      }));
-    }
-  }catch(e){}
-}
 function load(){
-  createSafetyBackup();
-  try{
-    const parsedN = JSON.parse(localStorage.getItem(K));
-    notes = Array.isArray(parsedN) ? parsedN.filter(n => n && typeof n === "object" && n.id) : [];
-  }catch(e){ notes = []; }
+  try{ notes = JSON.parse(localStorage.getItem(K)) || []; }catch(e){ notes = []; }
   try{ const f = JSON.parse(localStorage.getItem(KF)); folders = Array.isArray(f) ? f.filter(x => x && x.id && x.name) : []; }catch(e){ folders = []; }
   try{ Object.assign(set, JSON.parse(localStorage.getItem(KS)) || {}); }catch(e){}
   if(!set.mixedOrder){ migrateOrder(); set.mixedOrder = true; saveSet(); }
@@ -1006,7 +1008,7 @@ function oToast(msg){
   clearTimeout(otoastT); otoastT = setTimeout(() => { t.hidden = true; }, 3400);
 }
 function renderOrient(){
-  const m = set.orient || "auto", b = $("orient");
+  const m = set.orient || "auto", b = $("rot");
   b.innerHTML = ic(m === "auto" ? "rotate" : m);
   b.classList.toggle("on", m !== "auto");
   b.setAttribute("aria-label", "Screen orientation: " + ORIENT_TEXT[m]); b.title = ORIENT_TEXT[m];
@@ -1034,39 +1036,120 @@ async function applyOrientation(){
     oToast("Couldn't lock the screen (" + ((e && e.name) || "error") + "). Tap the button again.");
   }
 }
-function cycleOrient(){
-  set.orient = ORIENTS[(ORIENTS.indexOf(set.orient || "auto") + 1) % ORIENTS.length];
+function cycleOrient(){                                       /* Portrait <-> Landscape only */
+  const m = set.orient, now = m && m !== "auto" ? m : (window.innerWidth > window.innerHeight ? "landscape" : "portrait");
+  set.orient = now === "portrait" ? "landscape" : "portrait";
   saveSet(); renderOrient(); oToast(ORIENT_TEXT[set.orient]); applyOrientation();
 }
-if(canOrient){
+
+/* ---------- floating island: rotate, toolbar, search, dark preview ---------- */
+function syncIsle(){
+  const box = $("orient"), ed = !$("editor").hidden, md_ = ed && !$("editor").classList.contains("check");
+  $("rot").hidden = !canOrient;
+  $("hidefmt").hidden = !md_ || reading;
+  $("findbtn").hidden = $("theme").hidden = $("hidetop").hidden = !md_;
+  $("hidetop").classList.toggle("on", !!set.hideTop);
+  document.body.classList.toggle("notop", !!set.hideTop);
+  $("hidefmt").classList.toggle("on", !!set.hideFmt);
+  document.body.classList.toggle("nofmt", !!set.hideFmt);
+  box.classList.toggle("one", !md_);
+  if(!md_){ box.classList.remove("exp"); closeFind(true); }
+  box.hidden = !md_ && !canOrient;
+  if(!box.hidden) positionOrient();
+}
+function openIsle(open){ $("orient").classList.toggle("exp", open); positionOrient(); }
+
+/* search: the match stays selected (or highlighted) after the bar is closed */
+let hits = [], hit = -1;
+function findAll(){
+  const q = $("fq").value.toLowerCase(); hits = []; hit = -1;
+  if(window.CSS && CSS.highlights) CSS.highlights.delete("find");
+  if(q){
+    if(reading){
+      const w = document.createTreeWalker($("pv"), NodeFilter.SHOW_TEXT);
+      for(let t; (t = w.nextNode()); ){
+        const v = t.data.toLowerCase();
+        for(let i = v.indexOf(q); i >= 0; i = v.indexOf(q, i + q.length)){ const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + q.length); hits.push(r); }
+      }
+    } else {
+      const v = $("ta").value.toLowerCase();
+      for(let i = v.indexOf(q); i >= 0; i = v.indexOf(q, i + q.length)) hits.push(i);
+    }
+  }
+  $("fn").textContent = q ? "0/" + hits.length : "";
+  if(hits.length) goHit(0);
+}
+function goHit(n){
+  if(!hits.length) return;
+  hit = (n + hits.length) % hits.length; $("fn").textContent = (hit + 1) + "/" + hits.length;
+  if(reading){
+    const r = hits[hit];
+    if(window.CSS && CSS.highlights) CSS.highlights.set("find", new Highlight(r));
+    r.startContainer.parentElement.scrollIntoView({ block: "center" });
+    return;
+  }
+  const ta = $("ta"), i = hits[hit], s = getComputedStyle(ta), d = mk("div"), m = mk("span", "", "x");
+  ta.setSelectionRange(i, i + $("fq").value.length);
+  d.style.cssText = "position:absolute;visibility:hidden;top:0;left:0;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;width:" + ta.clientWidth + "px;font:" + s.font + ";line-height:" + s.lineHeight + ";letter-spacing:" + s.letterSpacing + ";padding:" + s.padding;
+  d.textContent = ta.value.slice(0, i); d.appendChild(m); document.body.appendChild(d);
+  ta.scrollTop = m.offsetTop - ta.clientHeight / 3; d.remove();
+  ta.scrollIntoView({ block: "nearest" });
+}
+function step(d){ goHit(hit + d); if(!reading && hits.length) $("ta").focus({ preventScroll: true }); }   /* focus makes the selection visible */
+function closeFind(leaving){
+  if($("find").hidden) return;
+  $("find").hidden = true;
+  if(leaving){ if(window.CSS && CSS.highlights) CSS.highlights.delete("find"); return; }
+  if(!reading && hit >= 0) $("ta").focus({ preventScroll: true });
+}
+
+{
   const b = $("orient");
-  let dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  $("more").innerHTML = ic("sliders"); $("findbtn").innerHTML = ic("search");
+  $("hidefmt").innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M6 6h12"/></svg>';
+  $("hidetop").innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2"/><path d="M6 18h12"/></svg>';
+  $("hidetop").onclick = () => { set.hideTop = !set.hideTop; saveSet(); syncIsle(); };
+  $("more").onclick = () => openIsle(true);
+  $("rot").onclick = cycleOrient;
+  $("hidefmt").onclick = () => { set.hideFmt = !set.hideFmt; saveSet(); syncIsle(); };
+  $("findbtn").onclick = () => { openIsle(false); $("find").hidden = false; $("fq").focus(); $("fq").select(); findAll(); };
+  $("fq").oninput = findAll;
+  $("fq").onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); step(1); } else if(e.key === "Escape") closeFind(); };
+  for(const id of ["fprev", "fnext", "fx"]) $(id).onmousedown = e => e.preventDefault();
+  $("fprev").onclick = () => step(-1); $("fnext").onclick = () => step(1); $("fx").onclick = () => closeFind();
+
+  let down = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
   b.addEventListener("pointerdown", e => {
-    dragging = true; moved = false; sx = e.clientX; sy = e.clientY;
+    down = true; moved = false; sx = e.clientX; sy = e.clientY;
     const r = b.getBoundingClientRect(); ox = r.left; oy = r.top;
-    if(b.setPointerCapture) try{ b.setPointerCapture(e.pointerId); }catch(err){}
   });
   b.addEventListener("pointermove", e => {
-    if(!dragging) return;
+    if(!down) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
-    if(!moved && Math.hypot(dx, dy) > 6) moved = true;
+    if(!moved && Math.hypot(dx, dy) > 6){ moved = true; try{ b.setPointerCapture(e.pointerId); }catch(err){} }
     if(moved) placeOrient(ox + dx, oy + dy);
   });
   b.addEventListener("pointerup", () => {
-    if(!dragging) return; dragging = false;
-    if(moved){                                               /* it was a drag: remember where it was dropped */
-      const w = b.offsetWidth || 46, h = b.offsetHeight || 46, r = b.getBoundingClientRect();
-      set.orientPos = { fx: r.left / Math.max(1, window.innerWidth - w), fy: r.top / Math.max(1, window.innerHeight - h) };
+    if(!down) return; down = false;
+    if(moved){
+      const r = b.getBoundingClientRect();
+      set.orientPos = { fx: r.left / Math.max(1, window.innerWidth - r.width), fy: r.top / Math.max(1, window.innerHeight - r.height) };
       saveSet();
-    } else cycleOrient();                                    /* it was a tap */
+    }
   });
-  b.addEventListener("pointercancel", () => { dragging = false; });
+  b.addEventListener("pointercancel", () => { down = false; });
   b.addEventListener("contextmenu", e => e.preventDefault());
-
+  b.addEventListener("click", e => { if(moved && e.detail){ e.stopPropagation(); e.preventDefault(); } moved = false; }, true);   /* a drag is not a tap */
+  document.addEventListener("pointerdown", e => { if(b.classList.contains("exp") && !b.contains(e.target)) openIsle(false); }, true);
+  window.addEventListener("resize", positionOrient);
+  window.addEventListener("orientationchange", () => setTimeout(positionOrient, 200));
+  new MutationObserver(syncIsle).observe($("editor"), { attributes: true, attributeFilter: ["hidden", "class"] });
+}
+if(canOrient){
   /* keep the mode "no matter what": if fullscreen ends or the screen was off, lock again on the next tap */
   const forced = () => (set.orient || "auto") !== "auto";
   document.addEventListener("pointerup", e => {
-    if(!relockArmed || (e.target && e.target.closest && e.target.closest("#orient"))) return;
+    if(!relockArmed || (e.target && e.target.closest && e.target.closest("#rot"))) return;
     relockArmed = false; if(forced()) applyOrientation();
   });
   const onFS = () => {
@@ -1078,14 +1161,11 @@ if(canOrient){
     if(document.hidden || !forced()) return;
     if(inFS()) applyOrientation(); else relockArmed = true;
   });
-  window.addEventListener("resize", positionOrient);
-  window.addEventListener("orientationchange", () => setTimeout(positionOrient, 200));
-
 }
 function initOrient(){                                       /* runs after the saved settings are loaded */
-  if(!canOrient) return;
-  $("orient").hidden = false; renderOrient(); positionOrient();
-  if((set.orient || "auto") !== "auto"){ relockArmed = true; oToast("Tap once to apply: " + ORIENT_TEXT[set.orient]); }   /* browsers need a tap before fullscreen */
+  if(canOrient) renderOrient();
+  syncIsle();
+  if(canOrient && (set.orient || "auto") !== "auto"){ relockArmed = true; oToast("Tap once to apply: " + ORIENT_TEXT[set.orient]); }
 }
 
 /* ================= QR maker ================= */
@@ -2110,8 +2190,9 @@ document.addEventListener("pointercancel", () => { if(tdr){ tdr.chip.classList.r
 paintIcons();
 load(); renderList(); initOrient(); renderFmt(); kbOffset();
 </script>
+
 <script>
-if("serviceWorker" in navigator){
+if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
