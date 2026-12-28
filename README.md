@@ -1,3 +1,8 @@
+# What's New in v9
+1. issues with slow pasting with long text got fixed
+
+2. issues with folder name text field buried under keyboard got fixed
+
 # What's New in v7
 - A bottom Toolbar for one click formatting (bold, italic, highlights, tables etc.) on selected text
 - Bug fixed where too long texts does not fully appears in Live Preview even though the full text is present in the editor text field
