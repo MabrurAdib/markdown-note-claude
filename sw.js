@@ -1,4 +1,4 @@
-const CACHE = "md-notes-v8";
+const CACHE = "md-notes-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,7 +11,7 @@ const ASSETS = [
 self.addEventListener("install", e => {
   e.waitUntil(
     caches.open(CACHE).then(cache =>
-      Promise.allSettled(ASSETS.map(url => cache.add(url)))
+      Promise.allSettled(ASSETS.map(url => cache.add(new Request(url, { cache: "reload" }))))
     ).then(() => self.skipWaiting())
   );
 });

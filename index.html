@@ -98,6 +98,8 @@ button{font:inherit;cursor:pointer;border:0;color:var(--text)}
 /* long-press sheet (move / rename / delete) */
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:100%;max-width:520px;background:var(--card2);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px));max-height:80vh;overflow:auto}
+.ov.top{align-items:flex-start;padding:calc(12px + env(safe-area-inset-top,0px)) 10px 0}
+.ov.top .sheet{border-radius:22px;max-height:50vh}
 .sheet h3{font-size:15px;font-weight:600;margin:2px 8px 10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 12px;border-radius:12px;background:transparent;font-size:16px}
 .opt:active{background:#2a2a2a}
@@ -639,6 +641,7 @@ function renderList(){
 /* ---------- bottom sheet (one history entry, so the back button closes it) ---------- */
 function ovOpen(node){
   const sh = $("sheet"); sh.innerHTML = ""; sh.append(node);
+  $("ov").classList.toggle("top", !!node.querySelector("input"));
   if($("ov").hidden){ $("ov").hidden = false; history.pushState({ view: "overlay" }, ""); }
 }
 function ovClose(viaBack){
@@ -940,8 +943,27 @@ $("theme").onclick = () => { set.darkPreview = !set.darkPreview; saveSet(); setT
 $("np").onclick = () => { set.newPage = !set.newPage; saveSet(); setNP(); };
 $("ks").onclick = () => { set.keepSections = !set.keepSections; saveSet(); setKS(); };
 $("pdf").onclick = () => { flush(); if(cur) exportPDF(cur); };
+/* redraw the preview after a short pause, longer for big notes, so typing and pasting stay smooth */
+let pvTimer;
+function queuePreview(){
+  clearTimeout(pvTimer);
+  const len = $("ta").value.length;
+  pvTimer = setTimeout(renderPreview, len > 60000 ? 900 : len > 15000 ? 450 : 120);
+}
+/* big pastes: the browser's own insert gets very slow on long text, so put it in directly */
+function fastInsert(e, text){
+  if(!e.cancelable || !text || text.length < 5000) return;
+  e.preventDefault();
+  const ta = $("ta");
+  ta.setRangeText(text.replace(/\r\n?/g, "\n"), ta.selectionStart, ta.selectionEnd, "end");
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+}
+$("ta").addEventListener("paste", e => fastInsert(e, e.clipboardData && e.clipboardData.getData("text/plain")));
+$("ta").addEventListener("beforeinput", e => {        /* keyboard clipboard buttons skip the paste event */
+  if(/^insert(Text|FromPaste|ReplacementText)$/.test(e.inputType)) fastInsert(e, e.data || (e.dataTransfer && e.dataTransfer.getData("text/plain")));
+});
 $("ta").addEventListener("input", () => {
-  renderPreview();
+  queuePreview();
   clearTimeout(timer); timer = setTimeout(flush, 400);
 });
 document.addEventListener("visibilitychange", () => { if(document.hidden) flush(); });
